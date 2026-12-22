@@ -1,0 +1,30 @@
+name: Build TrimUI keyboard
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned upstream and patch
+        run: |
+          git clone https://github.com/josegonzalez/minui-keyboard.git upstream
+          git -C upstream checkout 126c90e88034bfec49272641169b021d8b855edc
+          cd upstream
+          python3 ../patch_keyboard.py
+      - name: Build ARM64 keyboard
+        run: |
+          docker pull savant/minui-toolchain:tg5040
+          docker run --rm -v "$PWD/upstream:/root/workspace/repo" -e PLATFORM=tg5040 savant/minui-toolchain:tg5040 bash -c 'source /root/.bashrc && make -C /root/workspace/repo setup && make -C /root/workspace/repo'
+          file upstream/minui-keyboard-tg5040
+          readelf -h upstream/minui-keyboard-tg5040 | grep AArch64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: keyboard-tg5040
+          path: |
+            upstream/minui-keyboard-tg5040
+            upstream/LICENSE
